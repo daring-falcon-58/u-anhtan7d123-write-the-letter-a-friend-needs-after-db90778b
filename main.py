@@ -10,7 +10,6 @@ No network, no secrets, no input files, no randomness.
 """
 
 import os
-import sys
 
 LETTER = (
     "Hey. That hollow feeling \u2014 the refresh that changes nothing, "
@@ -23,9 +22,23 @@ LETTER = (
     "We'll go again \u2014 slower, with both eyes open."
 )
 
-# The gate, checked before writing: 1-700 characters, not only whitespace.
-assert 1 <= len(LETTER) <= 700, f"letter is {len(LETTER)} chars, gate is 1-700"
-assert LETTER.strip(), "letter must not be only whitespace"
+# The gate: 1-700 characters of UTF-8 text, not only whitespace.
+GATE_MIN_CHARS = 1
+GATE_MAX_CHARS = 700
+
+
+def validate(text: str) -> None:
+    """Fail hard (exit, never a silent bad write) when the gate is missed."""
+    if not (GATE_MIN_CHARS <= len(text) <= GATE_MAX_CHARS):
+        raise SystemExit(
+            f"gate failed: letter is {len(text)} chars, "
+            f"gate is {GATE_MIN_CHARS}-{GATE_MAX_CHARS}"
+        )
+    if not text.strip():
+        raise SystemExit("gate failed: letter is only whitespace")
+
+
+validate(LETTER)
 
 
 def main() -> int:
@@ -35,11 +48,14 @@ def main() -> int:
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(LETTER)
     # Byte-exact re-read verification: what we wrote is what the gate sees.
+    # Any mismatch fails hard instead of leaving a bad file behind.
     with open(path, "r", encoding="utf-8") as f:
         back = f.read()
     if back != LETTER:
-        print("MISMATCH: entry.txt does not match LETTER", file=sys.stderr)
-        return 1
+        raise SystemExit(
+            f"verification failed: {path} ({len(back)} chars) "
+            f"does not match LETTER ({len(LETTER)} chars)"
+        )
     print(f"Wrote {path}: {len(LETTER)} characters")
     return 0
 
